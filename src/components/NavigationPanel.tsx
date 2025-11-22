@@ -1,0 +1,463 @@
+import { ArrowRight, ChevronLeft, ShoppingCart, Navigation, CheckCircle2, X, MapPin, ArrowLeft, ArrowUp, ArrowDown, Volume2, VolumeX } from "lucide-react";
+import { Button } from "./ui/button";
+import { Badge } from "./ui/badge";
+import { Progress } from "./ui/progress";
+import { Product } from "../lib/products";
+import { useState, useEffect } from "react";
+
+interface NavigationPanelProps {
+  currentStep: number;
+  totalSteps: number;
+  currentProduct: Product | null;
+  nextProduct: Product | null;
+  isAtCart: boolean;
+  isAtCheckout: boolean;
+  isAtExit?: boolean;
+  currentLocation: { x: number; y: number };
+  nextLocation: { x: number; y: number } | null;
+  routePath: { x: number; y: number }[]; // Add full route path
+  onNext: () => void;
+  onPrevious: () => void;
+  onStop: () => void;
+  routeInsights: string[];
+}
+
+// Calculate all turn directions from current location following the blue dots
+function getPathDirections(
+  currentLocation: { x: number; y: number },
+  routePath: { x: number; y: number }[]
+): string[] {
+  if (routePath.length < 2) return [];
+  
+  // Find current position in path
+  const currentIndex = routePath.findIndex(
+    (point) => Math.abs(point.x - currentLocation.x) < 10 && Math.abs(point.y - currentLocation.y) < 10
+  );
+  
+  if (currentIndex === -1 || currentIndex >= routePath.length - 1) {
+    return [];
+  }
+  
+  const directions: string[] = [];
+  let prevDirection: { dx: number; dy: number } | null = null;
+  
+  // Analyze segments from current position forward
+  for (let i = currentIndex; i < Math.min(currentIndex + 10, routePath.length - 1); i++) {
+    const current = routePath[i];
+    const next = routePath[i + 1];
+    
+    const dx = next.x - current.x;
+    const dy = next.y - current.y;
+    
+    // Skip very small movements (less than 15 pixels)
+    const distance = Math.sqrt(dx * dx + dy * dy);
+    if (distance < 15) continue;
+    
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
+    
+    let direction = "";
+    
+    // Determine primary movement direction
+    if (absX > absY * 1.2) {
+      // Horizontal movement
+      if (dx > 0) {
+        direction = "Turn right";
+      } else {
+        direction = "Turn left";
+      }
+    } else if (absY > absX * 1.2) {
+      // Vertical movement
+      if (dy > 0) {
+        direction = "Go down the aisle";
+      } else {
+        direction = "Go up the aisle";
+      }
+    } else {
+      // Diagonal - choose dominant
+      if (absX > absY) {
+        direction = dx > 0 ? "Turn right" : "Turn left";
+      } else {
+        direction = dy > 0 ? "Go down the aisle" : "Go up the aisle";
+      }
+    }
+    
+    // Check if this is a reversal of direction
+    if (prevDirection) {
+      const prevAbsX = Math.abs(prevDirection.dx);
+      const prevAbsY = Math.abs(prevDirection.dy);
+      
+      // If reversing horizontal direction
+      if (prevAbsX > prevAbsY && absX > absY) {
+        if ((prevDirection.dx > 0 && dx < 0) || (prevDirection.dx < 0 && dx > 0)) {
+          direction = "Turn back";
+        }
+      }
+      // If reversing vertical direction
+      if (prevAbsY > prevAbsX && absY > absX) {
+        if ((prevDirection.dy > 0 && dy < 0) || (prevDirection.dy < 0 && dy > 0)) {
+          direction = "Turn back";
+        }
+      }
+    }
+    
+    // Only add if different from last direction
+    if (directions.length === 0 || directions[directions.length - 1] !== direction) {
+      directions.push(direction);
+    }
+    
+    prevDirection = { dx, dy };
+  }
+  
+  return directions.slice(0, 5); // Return max 5 upcoming directions
+}
+
+// Calculate turn direction based on current and next positions
+function getTurnDirection(current: { x: number; y: number }, next: { x: number; y: number }): string {
+  const dx = next.x - current.x;
+  const dy = next.y - current.y;
+  
+  // Calculate the primary direction
+  const absX = Math.abs(dx);
+  const absY = Math.abs(dy);
+  
+  // Determine direction based on larger displacement
+  if (absX > absY) {
+    // Horizontal movement is primary
+    if (dx > 0) {
+      return "Turn right";
+    } else {
+      return "Turn left";
+    }
+  } else {
+    // Vertical movement is primary
+    if (dy > 0) {
+      return "Go down the aisle";
+    } else {
+      return "Go up the aisle";
+    }
+  }
+}
+
+export function NavigationPanel({
+  currentStep,
+  totalSteps,
+  currentProduct,
+  nextProduct,
+  isAtCart,
+  isAtCheckout,
+  isAtExit,
+  currentLocation,
+  nextLocation,
+  routePath,
+  onNext,
+  onPrevious,
+  onStop,
+  routeInsights
+}: NavigationPanelProps) {
+  const progress = (currentStep / totalSteps) * 100;
+  const isComplete = currentStep >= totalSteps;
+  
+  // Get all upcoming turn directions using the actual route path (blue dots)
+  const allDirections = getPathDirections(currentLocation, routePath);
+  const turnDirection = allDirections.length > 0 ? allDirections[0] : null;
+  const upcomingDirections = allDirections.slice(1, 4); // Next 3 directions after current
+  
+  // State to control audio
+  const [isMuted, setIsMuted] = useState(true);
+  
+  // Text-to-speech function
+  const speakDirection = (text: string) => {
+    if ('speechSynthesis' in window && !isMuted) {
+      // Cancel any ongoing speech
+      window.speechSynthesis.cancel();
+      
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 0.9; // Slightly slower for clarity
+      utterance.pitch = 1;
+      utterance.volume = 1;
+      
+      window.speechSynthesis.speak(utterance);
+    }
+  };
+  
+  // Effect to announce turn direction when it changes
+  useEffect(() => {
+    if (turnDirection) {
+      speakDirection(turnDirection);
+    }
+  }, [turnDirection, isMuted]);
+  
+  return (
+    <div className="bg-gradient-to-br from-cyan-600 to-blue-700 text-white rounded-lg p-4 shadow-2xl shadow-cyan-500/30 border border-cyan-500/50">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          <Navigation className="h-4 w-4" />
+          <span className="text-sm">Navigation Active</span>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onStop}
+          className="text-white hover:bg-white/20 h-8 w-8 p-0"
+        >
+          <X className="h-4 w-4" />
+        </Button>
+      </div>
+      
+      {/* Turn-by-Turn Direction */}
+      {turnDirection && !isComplete && (
+        <div className="mb-4 space-y-2">
+          {/* Current Direction - Large and Prominent */}
+          <div className="bg-yellow-500/30 border-2 border-yellow-400/60 rounded-lg p-3">
+            <div className="flex items-center gap-3">
+              {turnDirection.includes("right") ? (
+                <ArrowRight className="h-8 w-8 text-yellow-300" />
+              ) : turnDirection.includes("left") || turnDirection.includes("back") ? (
+                <ArrowLeft className="h-8 w-8 text-yellow-300" />
+              ) : turnDirection.includes("down") ? (
+                <ArrowDown className="h-8 w-8 text-yellow-300" />
+              ) : (
+                <ArrowUp className="h-8 w-8 text-yellow-300" />
+              )}
+              <div className="flex-1">
+                <p className="text-yellow-100 text-xs mb-0.5">Now</p>
+                <p className="text-white font-medium">{turnDirection}</p>
+              </div>
+            </div>
+          </div>
+          
+          {/* Upcoming Directions - Compact List */}
+          {upcomingDirections.length > 0 && (
+            <div className="bg-white/10 rounded-lg p-3">
+              <p className="text-white/70 text-xs mb-2">Then:</p>
+              <div className="space-y-1.5">
+                {upcomingDirections.map((dir, index) => (
+                  <div key={index} className="flex items-center gap-2 text-sm">
+                    <div className="w-5 h-5 flex-shrink-0">
+                      {dir.includes("right") ? (
+                        <ArrowRight className="h-4 w-4 text-white/60" />
+                      ) : dir.includes("left") || dir.includes("back") ? (
+                        <ArrowLeft className="h-4 w-4 text-white/60" />
+                      ) : dir.includes("down") ? (
+                        <ArrowDown className="h-4 w-4 text-white/60" />
+                      ) : (
+                        <ArrowUp className="h-4 w-4 text-white/60" />
+                      )}
+                    </div>
+                    <span className="text-white/80">{dir}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          
+          {/* Audio Control */}
+          <div className="flex items-center justify-between bg-white/10 rounded-lg p-2 px-3">
+            <div className="flex items-center gap-2">
+              {isMuted ? (
+                <VolumeX className="h-4 w-4 text-white/70" />
+              ) : (
+                <Volume2 className="h-4 w-4 text-green-400" />
+              )}
+              <span className="text-white/90 text-sm">Voice Navigation</span>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsMuted(!isMuted)}
+              className={`text-white ${isMuted ? 'hover:bg-white/20' : 'bg-green-500/30 hover:bg-green-500/40'} h-8 px-3`}
+            >
+              {isMuted ? "Enable" : "Enabled"}
+            </Button>
+          </div>
+        </div>
+      )}
+      
+      {/* Progress */}
+      <div className="mb-4">
+        <div className="flex justify-between items-center mb-2">
+          <span className="text-white/90 text-sm">Progress</span>
+          <Badge variant="secondary" className="bg-white/20 text-white border-none text-xs">
+            {currentStep} / {totalSteps}
+          </Badge>
+        </div>
+        <Progress value={progress} className="h-2 bg-white/20" />
+      </div>
+      
+      {/* Current Status */}
+      <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4 mb-4">
+        {currentStep === 0 ? (
+          // At Entrance
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="bg-white/20 rounded-full p-3">
+                <MapPin className="h-6 w-6" />
+              </div>
+              <div className="flex-1">
+                <p className="text-white/80 text-xs mb-1">Current Location</p>
+                <p className="text-white">Entrance</p>
+              </div>
+            </div>
+            <div className="pt-3 border-t border-white/20">
+              <p className="text-white/80 text-xs mb-1">Next Stop</p>
+              <div className="flex items-center gap-2">
+                <ShoppingCart className="h-4 w-4" />
+                <p className="text-white">Pick up shopping cart</p>
+              </div>
+            </div>
+          </div>
+        ) : isAtCart ? (
+          // At Cart
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="bg-green-500/30 rounded-full p-3">
+                <ShoppingCart className="h-6 w-6" />
+              </div>
+              <div className="flex-1">
+                <p className="text-white/80 text-xs mb-1">Current Location</p>
+                <p className="text-white">Cart Area</p>
+              </div>
+            </div>
+            {nextProduct && (
+              <div className="pt-3 border-t border-white/20">
+                <p className="text-white/80 text-xs mb-1">First Item</p>
+                <p className="text-white">{nextProduct.name}</p>
+                <div className="flex items-center gap-4 mt-2 text-sm">
+                  <span className="text-white/70">Aisle {nextProduct.aisle}</span>
+                  <span className="text-white/70">•</span>
+                  <span className="text-white/70">{nextProduct.category}</span>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : isAtCheckout ? (
+          // At Checkout
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="bg-purple-500/30 rounded-full p-3">
+                <ShoppingCart className="h-6 w-6" />
+              </div>
+              <div className="flex-1">
+                <p className="text-white/80 text-xs mb-1">Current Location</p>
+                <p className="text-white">Checkout Counter</p>
+              </div>
+            </div>
+            <div className="pt-3 border-t border-white/20">
+              <p className="text-white/80 text-xs mb-1">Next Stop</p>
+              <p className="text-white">Exit - Complete your purchase</p>
+            </div>
+          </div>
+        ) : isAtExit ? (
+          // At Exit
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="bg-green-500/30 rounded-full p-3">
+                <CheckCircle2 className="h-6 w-6" />
+              </div>
+              <div className="flex-1">
+                <p className="text-white/80 text-xs mb-1">Current Location</p>
+                <p className="text-white">Exit</p>
+              </div>
+            </div>
+            <div className="pt-3 border-t border-white/20">
+              <p className="text-green-200">🎉 All items collected!</p>
+              <p className="text-white/70 text-sm mt-1">Thank you for shopping!</p>
+            </div>
+          </div>
+        ) : currentProduct ? (
+          // At a Product
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="bg-yellow-500/30 rounded-full p-3">
+                <MapPin className="h-6 w-6" />
+              </div>
+              <div className="flex-1">
+                <p className="text-white/80 text-xs mb-1">You're at</p>
+                <p className="text-white">{currentProduct.name}</p>
+                <div className="flex items-center gap-2 mt-1">
+                  <Badge variant="secondary" className="bg-white/20 text-white border-none text-xs">
+                    Aisle {currentProduct.aisle}
+                  </Badge>
+                  <span className="text-white/70 text-xs">${currentProduct.price.toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+            {nextProduct && (
+              <div className="pt-3 border-t border-white/20">
+                <p className="text-white/80 text-xs mb-1">Next Item</p>
+                <p className="text-white">{nextProduct.name}</p>
+                <div className="flex items-center gap-4 mt-2 text-sm">
+                  <span className="text-white/70">Aisle {nextProduct.aisle}</span>
+                  <span className="text-white/70">•</span>
+                  <span className="text-white/70">{nextProduct.category}</span>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : null}
+      </div>
+      
+      {/* Action Buttons */}
+      <div className="flex gap-2 mb-4">
+        <Button
+          onClick={onPrevious}
+          disabled={currentStep === 0}
+          variant="ghost"
+          className="text-white hover:bg-white/20 disabled:opacity-30"
+          size="sm"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </Button>
+        
+        <Button
+          onClick={onNext}
+          className="flex-1 bg-white text-blue-600 hover:bg-white/90"
+          size="lg"
+        >
+          {isComplete ? (
+            <>
+              <CheckCircle2 className="h-5 w-5 mr-2" />
+              Complete
+            </>
+          ) : currentStep === 0 ? (
+            <>
+              Get Cart
+              <ArrowRight className="h-5 w-5 ml-2" />
+            </>
+          ) : isAtExit ? (
+            <>
+              <CheckCircle2 className="h-5 w-5 mr-2" />
+              Finish Shopping
+            </>
+          ) : isAtCheckout ? (
+            <>
+              Proceed to Exit
+              <ArrowRight className="h-5 w-5 ml-2" />
+            </>
+          ) : (
+            <>
+              Found It! Next
+              <ArrowRight className="h-5 w-5 ml-2" />
+            </>
+          )}
+        </Button>
+      </div>
+      
+      {/* Route Insights */}
+      {routeInsights.length > 0 && (
+        <div className="pt-4 border-t border-white/20">
+          <p className="text-white/80 text-xs mb-2">Route Info</p>
+          <div className="space-y-1">
+            {routeInsights.map((insight, index) => (
+              <p key={index} className="text-white/90 text-xs">
+                {insight}
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
