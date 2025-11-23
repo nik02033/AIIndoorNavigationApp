@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { ShoppingCart, Store, Package } from "lucide-react";
 import { Button } from "./ui/button";
 
@@ -6,17 +7,33 @@ interface LandingPageProps {
 }
 
 export function LandingPage({ onSelectPath }: LandingPageProps) {
+  useEffect(() => {
+    // Prevent body scrolling
+    document.body.style.overflow = 'hidden';
+    document.body.style.height = '100vh';
+    document.documentElement.style.overflow = 'hidden';
+    document.documentElement.style.height = '100vh';
+    
+    return () => {
+      // Restore scrolling when component unmounts
+      document.body.style.overflow = '';
+      document.body.style.height = '';
+      document.documentElement.style.overflow = '';
+      document.documentElement.style.height = '';
+    };
+  }, []);
+
   return (
-    <div className="min-h-screen bg-black flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-black flex items-center justify-center p-4 overflow-hidden" style={{ touchAction: 'none' }}>
       {/* Mobile Frame Container */}
       <div className="w-full max-w-md bg-gradient-to-br from-black via-cyan-950 to-black rounded-3xl shadow-2xl shadow-cyan-500/30 border-2 border-cyan-500 overflow-hidden" style={{ height: '812px' }}>
-        <div className="h-full flex flex-col justify-between px-6 py-8">
+        <div className="h-full flex flex-col justify-between px-6 py-8 overflow-hidden">
           {/* Header */}
           <div className="text-center pt-4">
             <h1 className="text-white text-3xl mb-2">
-              Hello, Aura Seekers
+              A.P.P.
             </h1>
-            <p className="text-cyan-400 text-lg">Choose your path</p>
+            <p className="text-cyan-400 text-lg">AI-Powered Indoor Navigation</p>
           </div>
 
           {/* Path Options */}

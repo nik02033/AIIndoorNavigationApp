@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronLeft, ShoppingCart, Navigation, CheckCircle2, X, MapPin, ArrowLeft, ArrowUp, ArrowDown, Volume2, VolumeX, Box, Plus, Sparkles, CreditCard } from "lucide-react";
+import { ArrowRight, ChevronLeft, ShoppingCart, Navigation, CheckCircle2, X, MapPin, ArrowLeft, ArrowUp, ArrowDown, Volume2, VolumeX, Box, Plus, Sparkles, CreditCard, Accessibility, Scan } from "lucide-react";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { Progress } from "./ui/progress";
@@ -23,6 +23,7 @@ interface NavigationPanelProps {
   routeInsights: string[];
   onAddPromotion?: (product: Product) => void;
   onOpenOnlineCheckout?: () => void;
+  onScanQR?: () => void;
   shoppingList?: Product[];
 }
 
@@ -161,6 +162,7 @@ export function NavigationPanel({
   routeInsights,
   onAddPromotion,
   onOpenOnlineCheckout,
+  onScanQR,
   shoppingList
 }: NavigationPanelProps) {
   const progress = (currentStep / totalSteps) * 100;
@@ -176,6 +178,9 @@ export function NavigationPanel({
   
   // State to control 3D view
   const [is3DView, setIs3DView] = useState(false);
+  
+  // State to control ADA-friendly routing
+  const [isADAEnabled, setIsADAEnabled] = useState(false);
   
   // Check if currently at Granola (AI suggestion)
   const isAtGranola = currentProduct?.id === "a1-3";
@@ -221,7 +226,7 @@ export function NavigationPanel({
   }, [turnDirection, isMuted]);
   
   return (
-    <div className="bg-gradient-to-br from-cyan-600 to-blue-700 text-white rounded-lg p-4 shadow-2xl shadow-cyan-500/30 border border-cyan-500/50">
+    <div className="bg-gradient-to-br from-cyan-600 to-blue-700 text-white rounded-lg p-4 shadow-2xl shadow-cyan-500/30 border border-cyan-500/50 overflow-y-auto max-h-[600px] -webkit-overflow-scrolling-touch">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
@@ -229,6 +234,19 @@ export function NavigationPanel({
           <span className="text-sm">Navigation Active</span>
         </div>
         <div className="flex items-center gap-2">
+          {/* ADA-Friendly Routing Toggle */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setIsADAEnabled(!isADAEnabled)}
+            className={`h-8 w-8 p-0 rounded-full ${
+              isADAEnabled ? 'text-green-400 bg-green-500/20 hover:bg-green-500/30' : 'text-white/70 hover:bg-white/20'
+            }`}
+            title={isADAEnabled ? "ADA-Friendly Route Enabled" : "Enable ADA-Friendly Route"}
+          >
+            <Accessibility className="h-4 w-4" />
+          </Button>
+          
           {/* 3D View Toggle - Circular Button */}
           <Button
             variant="ghost"
@@ -273,6 +291,14 @@ export function NavigationPanel({
       {/* Turn-by-Turn Direction */}
       {turnDirection && !isComplete && (
         <div className="mb-4 space-y-2">
+          {/* ADA-Friendly Route Indicator */}
+          {isADAEnabled && (
+            <div className="bg-green-500/30 border border-green-400/50 rounded-lg p-2 flex items-center gap-2 mb-2">
+              <Accessibility className="h-4 w-4 text-green-300" />
+              <span className="text-green-100 text-xs">ADA-Friendly Route Active - Using accessible pathways</span>
+            </div>
+          )}
+          
           {/* 3D View Indicator */}
           {is3DView && (
             <div className="bg-purple-500/30 border border-purple-400/50 rounded-lg p-2 flex items-center gap-2">
@@ -560,6 +586,19 @@ export function NavigationPanel({
           >
             <CreditCard className="h-4 w-4 mr-2" />
             Checkout Online
+          </Button>
+        )}
+        
+        {/* Scan Barcode Button - Show when navigating */}
+        {onScanQR && !isAtCheckout && !isAtExit && (
+          <Button
+            onClick={onScanQR}
+            variant="outline"
+            className="w-full bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-600 hover:to-blue-600 border-cyan-400/50 text-white hover:text-white shadow-lg shadow-cyan-500/30"
+            size="sm"
+          >
+            <Scan className="h-4 w-4 mr-2" />
+            Scan Barcode
           </Button>
         )}
       </div>

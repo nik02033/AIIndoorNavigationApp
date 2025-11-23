@@ -23,16 +23,16 @@ function generateSuggestions(shoppingList: Product[]): Suggestion[] {
   const productNames = shoppingList.map(p => p.name.toLowerCase());
   const categories = shoppingList.map(p => p.category.toLowerCase());
   
-  // Check for out of stock Crescent Chicken Breast and suggest alternative
-  const hasCrescentChicken = shoppingList.some(p => p.id === "m1" && p.outOfStock);
-  if (hasCrescentChicken) {
+  // Check for out of stock Crescent Turkey and suggest alternative
+  const hasCrescentTurkey = shoppingList.some(p => p.id === "m1" && p.outOfStock);
+  if (hasCrescentTurkey) {
     const perdueChicken = products.find(p => p.id === "m1-alt");
     if (perdueChicken && !shoppingList.find(p => p.id === perdueChicken.id)) {
       suggestions.push({
         type: "paired",
         title: "⚠️ Out of Stock Alternative",
         products: [perdueChicken],
-        reason: "Crescent Chicken Breast is out of stock. Try Perdue Chicken Breast instead - same quality!"
+        reason: "Crescent Turkey is out of stock. Try Perdue Chicken Breast instead - same quality!"
       });
     }
   }

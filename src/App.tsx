@@ -8,27 +8,53 @@ import { NavigationPanel } from "./components/NavigationPanel";
 import { ReportIssueDialog } from "./components/ReportIssueDialog";
 import { OnlineCheckout } from "./components/OnlineCheckout";
 import { RetailerDashboard } from "./components/RetailerDashboard";
+import { CPGDashboard } from "./components/CPGDashboard";
+import { LoginPage } from "./components/LoginPage";
 import { Product, getProductById } from "./lib/products";
-import { optimizeRoute, PathNode, generateRouteInsights, generateRoutePath } from "./lib/navigation";
+import { optimizeRoute, generateRouteInsights, generateRoutePath } from "./lib/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs";
 import { Button } from "./components/ui/button";
 import { Store, List, Navigation, ArrowLeft, Camera, AlertCircle } from "lucide-react";
+import { ARNavigation } from "./components/ARNavigation";
+import { BarcodeScanner } from "./components/BarcodeScanner";
+import { User, getFrequentlyBoughtItems, getPastOrdersForUser } from "./lib/auth";
+import { SplashScreen } from "./components/SplashScreen";
 
-type AppScreen = "landing" | "storeSelection" | "shopping" | "retailerDashboard";
+type AppScreen = "splash" | "landing" | "login" | "storeSelection" | "shopping" | "retailerDashboard" | "cpgDashboard";
 type UserType = "shopper" | "retailer" | "brand" | null;
 
 function App() {
-  const [currentScreen, setCurrentScreen] = useState<AppScreen>("landing");
+  const [currentScreen, setCurrentScreen] = useState<AppScreen>("splash");
   const [userType, setUserType] = useState<UserType>(null);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  
+  // Prevent body scrolling for all views (consistent with landing/login pages)
+  useEffect(() => {
+    // Prevent body scrolling
+    document.body.style.overflow = 'hidden';
+    document.body.style.height = '100vh';
+    document.documentElement.style.overflow = 'hidden';
+    document.documentElement.style.height = '100vh';
+    
+    return () => {
+      // Restore scrolling when component unmounts
+      document.body.style.overflow = '';
+      document.body.style.height = '';
+      document.documentElement.style.overflow = '';
+      document.documentElement.style.height = '';
+    };
+  }, []);
   const [shoppingList, setShoppingList] = useState<Product[]>([]);
   const [checkedProducts, setCheckedProducts] = useState<Set<string>>(new Set());
   const [isNavigating, setIsNavigating] = useState(false);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
-  const [optimizedRoute, setOptimizedRoute] = useState<PathNode[]>([]);
+  const [optimizedRoute, setOptimizedRoute] = useState<Product[]>([]);
   const [routeInsights, setRouteInsights] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState("search");
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [showOnlineCheckout, setShowOnlineCheckout] = useState(false);
+  const [showARNavigation, setShowARNavigation] = useState(false);
+  const [showBarcodeScanner, setShowBarcodeScanner] = useState(false);
   const [selectedStoreName, setSelectedStoreName] = useState("MU P.O.D Market");
   
   // Retailer insights data
@@ -47,55 +73,61 @@ function App() {
   // Exit location (top left)
   const exitLocation = { x: 105, y: 50 };
 
-  // Initialize hardcoded shopping list on component mount
+  // Initialize shopping list with AI suggestions based on past orders
   useEffect(() => {
-    // Only set the hardcoded list if the shopping list is empty
-    if (shoppingList.length === 0 && currentScreen === "shopping") {
-      const apple = getProductById("p1"); // Apples
-      const bread = getProductById("b1"); // Whole Wheat Bread
-      const milk = getProductById("d1"); // Milk
-      const granola = getProductById("a1-3"); // Granola (AI suggestion)
+    if (shoppingList.length === 0 && currentScreen === "shopping" && currentUser?.type === "shopper") {
+      // Get frequently bought items from past orders
+      const frequentItems = getFrequentlyBoughtItems();
+      const suggestedProducts: Product[] = [];
       
-      const hardcodedList: Product[] = [];
-      if (apple) hardcodedList.push(apple);
-      if (bread) hardcodedList.push(bread);
-      if (milk) hardcodedList.push(milk);
-      if (granola) hardcodedList.push(granola); // AI suggestion
+      // Add frequently bought items as AI suggestions
+      frequentItems.forEach(productId => {
+        const product = getProductById(productId);
+        if (product) {
+          suggestedProducts.push(product);
+        }
+      });
       
-      setShoppingList(hardcodedList);
+      setShoppingList(suggestedProducts);
     }
-  }, [currentScreen]);
+  }, [currentScreen, currentUser, shoppingList.length]);
 
   const handleSelectPath = (path: "shopper" | "retailer" | "brand") => {
     setUserType(path);
-    if (path === "shopper") {
-      // Shoppers don't need to login
-      setCurrentScreen("shopping");
-    } else if (path === "retailer") {
-      // Retailers go directly to their dashboard (they have a unique login per store)
-      setSelectedStoreName("MU P.O.D Market"); // Default store for this retailer login
-      setCurrentScreen("retailerDashboard");
-    } else {
-      // Brand needs to login and select store
-      setCurrentScreen("storeSelection");
-    }
+    // All users need to login now
+    setCurrentScreen("login");
   };
 
-  const handleLogin = () => {
-    setCurrentScreen("shopping");
+  const handleLogin = (user: User) => {
+    setCurrentUser(user);
+    if (user.type === "shopper") {
+      setCurrentScreen("shopping");
+    } else if (user.type === "retailer") {
+      setSelectedStoreName(user.storeName || "MU P.O.D Market");
+      setCurrentScreen("retailerDashboard");
+    } else if (user.type === "brand") {
+      setSelectedStoreName("MU P.O.D Market");
+      setCurrentScreen("cpgDashboard");
+    }
   };
 
   const handleBackToLanding = () => {
     setCurrentScreen("landing");
     setUserType(null);
+    setCurrentUser(null);
+  };
+  
+  const handleBackToLogin = () => {
+    setCurrentScreen("login");
   };
 
   const handleChangeStore = () => {
-    // For retailers, back means logout to landing
+    // For retailers and brands, back means logout to landing
     // For others, go to store selection
-    if (userType === "retailer") {
+    if (userType === "retailer" || userType === "brand") {
       setCurrentScreen("landing");
       setUserType(null);
+      setCurrentUser(null);
     } else {
       setCurrentScreen("storeSelection");
     }
@@ -107,6 +139,8 @@ function App() {
     // If retailer, show dashboard instead of shopping app
     if (userType === "retailer") {
       setCurrentScreen("retailerDashboard");
+    } else if (userType === "brand") {
+      setCurrentScreen("cpgDashboard");
     } else {
       setCurrentScreen("shopping");
     }
@@ -311,18 +345,36 @@ function App() {
     ? generateRoutePath(optimizedRoute, { x: 890, y: 50 }, cartLocation)
     : [];
 
+  // Show splash screen
+  if (currentScreen === "splash") {
+    return <SplashScreen onComplete={() => setCurrentScreen("landing")} />;
+  }
+
   // Show landing page
   if (currentScreen === "landing") {
     return <LandingPage onSelectPath={handleSelectPath} />;
   }
 
+  // Show login page
+  if (currentScreen === "login" && userType) {
+    return (
+      <LoginPage
+        userType={userType}
+        onBack={handleBackToLanding}
+        onLogin={handleLogin}
+      />
+    );
+  }
+
   // Show store selection
   if (currentScreen === "storeSelection") {
     return (
-      <div className="min-h-screen bg-black flex items-center justify-center p-0 sm:p-4">
-        <div className="w-full h-screen sm:h-auto sm:max-w-md bg-black sm:rounded-3xl shadow-2xl shadow-cyan-500/20 border border-cyan-500/30 overflow-hidden">
-          <div className="p-4 overflow-y-auto h-screen sm:h-auto">
-            <StoreMap onSelectStore={handleSelectStore} onBack={handleBackToShopping} />
+      <div className="fixed inset-0 bg-black flex items-center justify-center p-0 sm:p-4 overflow-hidden" style={{ touchAction: 'none' }}>
+        <div className="w-full h-screen sm:h-auto sm:max-w-md bg-black sm:rounded-3xl shadow-2xl shadow-cyan-500/20 border border-cyan-500/30 overflow-hidden" style={{ height: '812px' }}>
+          <div className="h-full overflow-y-auto overflow-x-hidden">
+            <div className="p-4">
+              <StoreMap onSelectStore={handleSelectStore} onBack={handleBackToShopping} />
+            </div>
           </div>
         </div>
       </div>
@@ -332,9 +384,9 @@ function App() {
   // Show retailer dashboard
   if (currentScreen === "retailerDashboard") {
     return (
-      <div className="min-h-screen bg-black flex items-center justify-center p-4">
+      <div className="fixed inset-0 bg-black flex items-center justify-center p-4 overflow-hidden" style={{ touchAction: 'none' }}>
         <div className="w-full max-w-md bg-black rounded-3xl shadow-2xl shadow-cyan-500/20 border border-cyan-500/30 overflow-hidden" style={{ height: '812px' }}>
-          <div className="h-full overflow-y-auto">
+          <div className="h-full overflow-y-auto overflow-x-hidden">
             <RetailerDashboard 
               onBack={handleChangeStore}
               storeName={selectedStoreName}
@@ -345,12 +397,29 @@ function App() {
     );
   }
 
+  // Show CPG dashboard
+  if (currentScreen === "cpgDashboard") {
+    return (
+      <div className="fixed inset-0 bg-black flex items-center justify-center p-4 overflow-hidden" style={{ touchAction: 'none' }}>
+        <div className="w-full max-w-md bg-black rounded-3xl shadow-2xl shadow-purple-500/20 border border-purple-500/30 overflow-hidden" style={{ height: '812px' }}>
+          <div className="h-full overflow-y-auto overflow-x-hidden">
+            <CPGDashboard 
+              onBack={handleChangeStore}
+              storeName={selectedStoreName}
+              brandName={currentUser?.brandName}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Show shopping app
   return (
-    <div className="min-h-screen bg-black flex items-center justify-center p-0 sm:p-4">
-      <div className="w-full h-screen sm:h-auto sm:max-w-md bg-black sm:rounded-3xl shadow-2xl shadow-cyan-500/20 border border-cyan-500/30 overflow-hidden relative">
+    <div className="fixed inset-0 bg-black flex items-center justify-center p-0 sm:p-4 overflow-hidden" style={{ touchAction: 'none' }}>
+      <div className="w-full h-screen sm:h-auto sm:max-w-md bg-black sm:rounded-3xl shadow-2xl shadow-cyan-500/20 border border-cyan-500/30 overflow-hidden relative flex flex-col" style={{ height: '812px' }}>
         {/* Header */}
-        <div className="bg-gradient-to-r from-black via-cyan-950 to-black border-b-2 border-cyan-500 text-white p-6 pb-8">
+        <div className="bg-gradient-to-r from-black via-cyan-950 to-black border-b-2 border-cyan-500 text-white p-6 pb-8 flex-shrink-0">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-3 flex-1">
               <Store className="h-8 w-8 text-cyan-400" />
@@ -390,7 +459,8 @@ function App() {
         </div>
 
         {/* Main Content */}
-        <div className="p-4 bg-black">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden bg-black">
+          <div className="p-4">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className="grid w-full grid-cols-3 mb-4 bg-zinc-900 border border-cyan-500/30">
               <TabsTrigger value="search" className="text-xs data-[state=active]:bg-cyan-500 data-[state=active]:text-black">
@@ -423,7 +493,6 @@ function App() {
                 onToggleChecked={toggleProductChecked}
                 onStartNavigation={startNavigation}
                 onAddProduct={addToShoppingList}
-                onRequestOutOfStock={requestOutOfStockItem}
               />
             </TabsContent>
 
@@ -432,15 +501,12 @@ function App() {
                 {/* Action Buttons */}
                 <div className="grid grid-cols-2 gap-3">
                   <Button
-                    onClick={() => {
-                      // Placeholder for future camera integration
-                      alert("Camera feature coming soon! This will enable AR navigation.");
-                    }}
+                    onClick={() => setShowARNavigation(true)}
                     className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white shadow-lg shadow-purple-500/50"
                     size="lg"
                   >
                     <Camera className="h-5 w-5 mr-2" />
-                    Open Camera
+                    Open AR Navigation
                   </Button>
                   
                   <Button
@@ -458,6 +524,7 @@ function App() {
                   selectedProducts={isNavigating ? optimizedRoute : shoppingList}
                   currentLocation={currentLocation}
                   route={fullRoutePath}
+                  showHeatmap={false}
                 />
 
                 {/* Navigation Panel */}
@@ -506,6 +573,7 @@ function App() {
                     onAddPromotion={addToShoppingList}
                     routeInsights={routeInsights}
                     onOpenOnlineCheckout={() => setShowOnlineCheckout(true)}
+                    onScanQR={() => setShowBarcodeScanner(true)}
                     shoppingList={shoppingList}
                   />
                 ) : (
@@ -517,6 +585,7 @@ function App() {
               </div>
             </TabsContent>
           </Tabs>
+          </div>
         </div>
         
         {/* Online Checkout Dialog - Inside mobile frame */}
@@ -533,6 +602,83 @@ function App() {
         open={reportDialogOpen}
         onOpenChange={setReportDialogOpen}
       />
+      
+      {/* Barcode Scanner Modal */}
+      <BarcodeScanner
+        open={showBarcodeScanner}
+        onClose={() => {
+          setShowBarcodeScanner(false);
+          // Reopen AR if it was open before
+          if (showARNavigation && isNavigating) {
+            // AR will restart automatically when component remounts
+          }
+        }}
+        onScanSuccess={addToShoppingList}
+        currentProduct={
+          currentStepIndex === 0
+            ? null
+            : currentStepIndex === 1
+            ? null
+            : currentStepIndex <= optimizedRoute.length + 1
+            ? optimizedRoute[currentStepIndex - 2]
+            : null
+        }
+        onNavigateNext={handleNextStep}
+      />
+      
+      {/* AR Navigation - Only show when barcode scanner is not open */}
+      {showARNavigation && isNavigating && !showBarcodeScanner && (
+        <ARNavigation
+          currentLocation={currentLocation}
+          nextLocation={
+            currentStepIndex === 0
+              ? cartLocation
+              : currentStepIndex === 1 && optimizedRoute.length > 0
+              ? optimizedRoute[0].position
+              : currentStepIndex < optimizedRoute.length + 1 && currentStepIndex > 1
+              ? optimizedRoute[currentStepIndex - 1].position
+              : currentStepIndex === optimizedRoute.length + 1
+              ? checkoutLocation
+              : currentStepIndex === optimizedRoute.length + 2
+              ? exitLocation
+              : null
+          }
+          currentProduct={
+            currentStepIndex === 0
+              ? null
+              : currentStepIndex === 1
+              ? null
+              : currentStepIndex <= optimizedRoute.length + 1
+              ? optimizedRoute[currentStepIndex - 2]
+              : null
+          }
+          nextProduct={
+            currentStepIndex === 0
+              ? null
+              : currentStepIndex < optimizedRoute.length + 1
+              ? optimizedRoute[currentStepIndex - 1]
+              : null
+          }
+          routePath={fullRoutePath}
+          onClose={() => {
+            setShowARNavigation(false);
+            // Ensure we're still on shopping screen with navigation active
+            if (currentScreen !== "shopping") {
+              setCurrentScreen("shopping");
+            }
+            // Ensure navigation is still active
+            if (!isNavigating && shoppingList.length > 0) {
+              setIsNavigating(true);
+            }
+          }}
+          onAddPromotion={addToShoppingList}
+          onAddProduct={addToShoppingList}
+          onNavigateNext={handleNextStep}
+          onOpenBarcodeScanner={() => setShowBarcodeScanner(true)}
+          shoppingList={shoppingList}
+          isRetailerMode={userType === "retailer"}
+        />
+      )}
     </div>
   );
 }

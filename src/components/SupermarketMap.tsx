@@ -1,23 +1,64 @@
 import { storeSections, Product } from "../lib/products";
 
 interface SupermarketMapProps {
-  selectedProducts: Product[];
-  currentLocation: { x: number; y: number };
-  route: { x: number; y: number }[];
+  selectedProducts?: Product[];
+  currentLocation?: { x: number; y: number };
+  route?: { x: number; y: number }[];
   onSectionClick?: (sectionId: string) => void;
+  showHeatmap?: boolean;
+  heatmapData?: Array<{ x: number; y: number; intensity: number }>;
+  brandProductLocations?: Array<{ x: number; y: number }>;
+  brandName?: string;
+  gpsLocation?: { lat: number; lng: number } | null;
+  heading?: number | null;
 }
 
 export function SupermarketMap({ 
-  selectedProducts, 
+  selectedProducts = [], 
   currentLocation, 
-  route,
-  onSectionClick
+  route = [],
+  onSectionClick,
+  showHeatmap = false,
+  heatmapData = [],
+  brandProductLocations = [],
+  brandName,
+  gpsLocation,
+  heading
 }: SupermarketMapProps) {
   const mapWidth = 1000;
   const mapHeight = 600;
   
   // Get unique sections for selected products
   const highlightedSections = new Set(selectedProducts.map(p => p.section));
+  
+  // Generate heatmap data if not provided
+  const defaultHeatmapData = showHeatmap && heatmapData.length === 0 ? [
+    // Entrance to cart path (high traffic)
+    ...Array.from({ length: 20 }, (_, i) => ({
+      x: 890 - (i * 8),
+      y: 50 + (i * 2),
+      intensity: 85 - (i * 2)
+    })),
+    // Checkout area (very high traffic)
+    ...Array.from({ length: 30 }, (_, i) => ({
+      x: 295 + (i % 4) * 100,
+      y: 30 + Math.random() * 90,
+      intensity: 90 + Math.random() * 10
+    })),
+    // Aisle paths (medium traffic)
+    ...Array.from({ length: 15 }, (_, i) => ({
+      x: 252 + (i % 8) * 50,
+      y: 200 + Math.random() * 180,
+      intensity: 60 + Math.random() * 20
+    })),
+  ] : heatmapData;
+  
+  const getIntensityColor = (intensity: number): string => {
+    if (intensity >= 80) return "rgba(255, 0, 0, 0.8)"; // Red - high traffic
+    if (intensity >= 60) return "rgba(255, 165, 0, 0.7)"; // Orange
+    if (intensity >= 40) return "rgba(255, 255, 0, 0.6)"; // Yellow
+    return "rgba(0, 255, 0, 0.4)"; // Green - low traffic
+  };
   
   return (
     <div className="space-y-2">
@@ -30,6 +71,18 @@ export function SupermarketMap({
         >
           {/* Store floor */}
           <rect x="0" y="0" width={mapWidth} height={mapHeight} fill="#0a0a0a" />
+          
+          {/* Heatmap overlay */}
+          {showHeatmap && defaultHeatmapData.map((point, index) => (
+            <circle
+              key={`heatmap-${index}`}
+              cx={point.x}
+              cy={point.y}
+              r="12"
+              fill={getIntensityColor(point.intensity)}
+              opacity={0.6}
+            />
+          ))}
           
           {/* Store sections */}
           {storeSections.map((section) => {
@@ -215,7 +268,7 @@ export function SupermarketMap({
             </text>
           </g>
           
-          {/* Current location marker */}
+          {/* Current location marker with distance to next */}
           {currentLocation && (
             <g>
               <circle
@@ -246,8 +299,85 @@ export function SupermarketMap({
                   transition: 'cx 1.5s ease-in-out, cy 1.5s ease-in-out'
                 }}
               />
+              {/* Distance label if route exists */}
+              {route.length > 1 && route[1] && (() => {
+                const nextPoint = route[1];
+                const distance = Math.sqrt(
+                  Math.pow(nextPoint.x - currentLocation.x, 2) + 
+                  Math.pow(nextPoint.y - currentLocation.y, 2)
+                );
+                const distanceMeters = Math.round((distance / 10) * 10) / 10;
+                return (
+                  <g>
+                    <rect
+                      x={currentLocation.x - 30}
+                      y={currentLocation.y - 40}
+                      width="60"
+                      height="20"
+                      fill="rgba(0, 0, 0, 0.7)"
+                      rx="4"
+                    />
+                    <text
+                      x={currentLocation.x}
+                      y={currentLocation.y - 27}
+                      textAnchor="middle"
+                      fill="#00d9ff"
+                      fontSize="11"
+                      fontWeight="bold"
+                      className="pointer-events-none select-none"
+                    >
+                      {distanceMeters}m
+                    </text>
+                  </g>
+                );
+              })()}
             </g>
           )}
+          
+          {/* Brand Product Markers */}
+          {brandProductLocations.map((location, index) => (
+            <g key={`brand-${index}`}>
+              <circle
+                cx={location.x}
+                cy={location.y}
+                r="18"
+                fill={brandName === "Coca-Cola" ? "#dc2626" : brandName === "Crescent" ? "#f59e0b" : "#8b5cf6"}
+                opacity="0.3"
+                className="animate-pulse"
+              />
+              <circle
+                cx={location.x}
+                cy={location.y}
+                r="14"
+                fill={brandName === "Coca-Cola" ? "#dc2626" : brandName === "Crescent" ? "#f59e0b" : "#8b5cf6"}
+                stroke="white"
+                strokeWidth="3"
+              />
+              <text
+                x={location.x}
+                y={location.y}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                fill="white"
+                style={{ fontSize: '18px', fontWeight: 'bold' }}
+                className="pointer-events-none select-none"
+              >
+                {brandName === "Coca-Cola" ? "🥤" : brandName === "Crescent" ? "🍗" : "📦"}
+              </text>
+              <text
+                x={location.x}
+                y={location.y + 25}
+                textAnchor="middle"
+                fill="white"
+                fontSize="10"
+                fontWeight="bold"
+                className="pointer-events-none select-none"
+                style={{ textShadow: '0 0 4px rgba(0,0,0,0.8)' }}
+              >
+                {brandName}
+              </text>
+            </g>
+          ))}
         </svg>
         
         {/* Legend - Outside the map */}
@@ -261,6 +391,12 @@ export function SupermarketMap({
               <div className="w-3 h-3 bg-red-500 rounded-full border border-white shadow-sm"></div>
               <span className="text-cyan-400">Items</span>
             </div>
+            {brandProductLocations.length > 0 && (
+              <div className="flex items-center gap-1.5">
+                <div className={`w-3 h-3 rounded-full border border-white shadow-sm ${brandName === "Coca-Cola" ? "bg-red-600" : brandName === "Crescent" ? "bg-amber-500" : "bg-purple-500"}`}></div>
+                <span className="text-cyan-400">{brandName || "Brand"}</span>
+              </div>
+            )}
             <div className="flex items-center gap-1.5">
               <div className="w-3 h-3 bg-blue-500 rounded shadow-sm"></div>
               <span className="text-cyan-400">Path</span>

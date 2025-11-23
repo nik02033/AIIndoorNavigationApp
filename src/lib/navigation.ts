@@ -7,7 +7,7 @@ interface NavigationStep {
   instruction: string;
 }
 
-interface RoutePoint {
+export interface RoutePoint {
   x: number;
   y: number;
 }
@@ -244,7 +244,7 @@ function findPath(start: RoutePoint, end: RoutePoint): RoutePoint[] {
 }
 
 // Calculate distance between two points
-function calculateDistance(p1: { x: number; y: number }, p2: { x: number; y: number }): number {
+export function calculateDistance(p1: { x: number; y: number }, p2: { x: number; y: number }): number {
   return Math.sqrt(Math.pow(p2.x - p1.x, 2) + Math.pow(p2.y - p1.y, 2));
 }
 

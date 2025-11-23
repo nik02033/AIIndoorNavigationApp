@@ -1,0 +1,18 @@
+# Capacitor ignore file
+# Files and directories to exclude from sync
+
+node_modules/
+.git/
+.vscode/
+.idea/
+*.md
+!README.md
+!IOS_SETUP.md
+.env*
+dist/
+build/
+*.log
+.DS_Store
+coverage/
+.vite/
+

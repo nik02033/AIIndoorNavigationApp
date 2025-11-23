@@ -86,7 +86,7 @@ export const products: Product[] = [
   { id: "ds4", name: "Organic Snacks", category: "Snacks", aisle: "D2", section: "display2", position: { x: 770, y: 360 }, price: 5.49, keywords: ["organic", "healthy", "snack"] },
   
   // Display D1 - Promotion items
-  { id: "promo1", name: "Diet Coke", brand: "Coca-Cola", category: "Beverages", aisle: "D1", section: "display1", position: { x: 150, y: 270 }, price: 4.99, keywords: ["soda", "diet", "carbonated", "coke", "cola"] },
+  { id: "promo1", name: "Diet Coke", brand: "Coca-Cola", category: "Beverages", aisle: "D1", section: "display1", position: { x: 150, y: 270 }, price: 1.49, keywords: ["soda", "diet", "carbonated", "coke", "cola"] },
   
   // Aisle 1 - Cereal & Breakfast
   { id: "a1-1", name: "Cereal", category: "Breakfast", aisle: 1, section: "aisle1", position: { x: 252, y: 230 }, price: 4.99, keywords: ["cereal", "breakfast"] },
@@ -137,7 +137,7 @@ export const products: Product[] = [
   { id: "a8-4", name: "Trash Bags", category: "Household", aisle: 8, section: "aisle8", position: { x: 692, y: 350 }, price: 8.99, keywords: ["bags", "trash", "garbage"] },
   
   // Meat department (bottom left)
-  { id: "m1", name: "Crescent Chicken Breast", brand: "Crescent", category: "Meat", aisle: "Meat", section: "meat", position: { x: 140, y: 495 }, price: 8.99, keywords: ["poultry", "protein", "fresh", "chicken", "breast"], outOfStock: true },
+  { id: "m1", name: "Crescent Turkey", brand: "Crescent", category: "Meat", aisle: "Meat", section: "meat", position: { x: 140, y: 495 }, price: 8.99, keywords: ["poultry", "protein", "fresh", "turkey"], outOfStock: true },
   { id: "m1-alt", name: "Perdue Chicken Breast", brand: "Perdue", category: "Meat", aisle: "Meat", section: "meat", position: { x: 140, y: 495 }, price: 9.49, keywords: ["poultry", "protein", "fresh", "chicken", "breast"] },
   { id: "m2", name: "Ground Beef", category: "Meat", aisle: "Meat", section: "meat", position: { x: 180, y: 495 }, price: 6.99, keywords: ["beef", "protein"] },
   { id: "m3", name: "Salmon Fillet", category: "Seafood", aisle: "Meat", section: "meat", position: { x: 140, y: 530 }, price: 12.99, keywords: ["fish", "seafood", "omega-3"] },
