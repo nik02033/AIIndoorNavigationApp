@@ -1,7 +1,6 @@
 
 # AI Indoor Navigation System
-
-This is a code bundle for AI Indoor Navigation System. The original project is available at https://www.figma.com/design/wZKaqjdTkgoffGou13rX0s/AI-Indoor-Navigation-System.
+**MVP** - AI-powered indoor navigation system with AR capabilities for shoppers, retailers, and brands. Features real-time navigation, product search, inventory management, and analytics dashboards. Built with React, TypeScript, and Capacitor for iOS native support. This is a minimum viable product demonstrating core functionality for smart retail navigation.
 
 ## Features
 
