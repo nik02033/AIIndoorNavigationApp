@@ -10,6 +10,8 @@ interface Store {
   waitTime: string;
   position: { x: number; y: number };
   isSelected?: boolean;
+  customerTraffic: string; // e.g., "12 customers now"
+  onlineCheckoutAvailable: boolean;
 }
 
 interface StoreMapProps {
@@ -27,6 +29,8 @@ const dummyStores: Store[] = [
     waitTime: "2-5 min",
     position: { x: 50, y: 45 },
     isSelected: true,
+    customerTraffic: "5 customers now",
+    onlineCheckoutAvailable: true,
   },
   {
     id: "2",
@@ -36,6 +40,8 @@ const dummyStores: Store[] = [
     crowdLevel: "high",
     waitTime: "15-20 min",
     position: { x: 35, y: 25 },
+    customerTraffic: "20 customers now",
+    onlineCheckoutAvailable: true,
   },
   {
     id: "3",
@@ -45,6 +51,8 @@ const dummyStores: Store[] = [
     crowdLevel: "medium",
     waitTime: "8-12 min",
     position: { x: 70, y: 60 },
+    customerTraffic: "10 customers now",
+    onlineCheckoutAvailable: true,
   },
   {
     id: "4",
@@ -54,6 +62,8 @@ const dummyStores: Store[] = [
     crowdLevel: "low",
     waitTime: "3-7 min",
     position: { x: 25, y: 70 },
+    customerTraffic: "3 customers now",
+    onlineCheckoutAvailable: true,
   },
   {
     id: "5",
@@ -63,6 +73,8 @@ const dummyStores: Store[] = [
     crowdLevel: "medium",
     waitTime: "10-15 min",
     position: { x: 60, y: 30 },
+    customerTraffic: "15 customers now",
+    onlineCheckoutAvailable: false,
   },
 ];
 
@@ -218,20 +230,10 @@ export function StoreMap({ onSelectStore, onBack }: StoreMapProps) {
                 <span className="text-white">{store.distance}</span>
               </div>
 
-              {/* Crowd Level */}
+              {/* Customer Traffic */}
               <div className="flex items-center gap-1.5">
                 <Users className="h-4 w-4 text-cyan-400" />
-                <span
-                  className={`text-xs px-2 py-0.5 rounded-full border ${getCrowdBadgeColor(
-                    store.crowdLevel
-                  )}`}
-                >
-                  {store.crowdLevel === "low"
-                    ? "Low Traffic"
-                    : store.crowdLevel === "medium"
-                    ? "Moderate"
-                    : "Busy"}
-                </span>
+                <span className="text-white text-sm">{store.customerTraffic}</span>
               </div>
 
               {/* Wait Time */}
@@ -240,6 +242,21 @@ export function StoreMap({ onSelectStore, onBack }: StoreMapProps) {
                 <span className="text-white">{store.waitTime}</span>
               </div>
             </div>
+
+            {/* Online Checkout Badge */}
+            {store.onlineCheckoutAvailable && (
+              <div className="mt-3 inline-flex items-center gap-1.5 bg-purple-500/20 border border-purple-500/50 text-purple-400 text-xs px-2 py-1 rounded-full">
+                <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 20 20">
+                  <path d="M4 4a2 2 0 00-2 2v1h16V6a2 2 0 00-2-2H4z" />
+                  <path
+                    fillRule="evenodd"
+                    d="M18 9H2v5a2 2 0 002 2h12a2 2 0 002-2V9zM4 13a1 1 0 011-1h1a1 1 0 110 2H5a1 1 0 01-1-1zm5-1a1 1 0 100 2h1a1 1 0 100-2H9z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+                Online Checkout Available
+              </div>
+            )}
           </div>
         ))}
       </div>

@@ -7,6 +7,8 @@ export interface Product {
   position: { x: number; y: number };
   price: number;
   keywords: string[];
+  outOfStock?: boolean;
+  brand?: string;
 }
 
 export interface StoreSection {
@@ -79,13 +81,12 @@ export const products: Product[] = [
   { id: "p4", name: "Tomatoes", category: "Produce", aisle: "Produce", section: "produce", position: { x: 950, y: 340 }, price: 3.49, keywords: ["vegetable", "fresh"] },
   { id: "p5", name: "Carrots", category: "Produce", aisle: "Produce", section: "produce", position: { x: 950, y: 380 }, price: 1.79, keywords: ["vegetable", "fresh"] },
   
-  // Display 1 items (promotional/seasonal)
-  { id: "ds1", name: "Seasonal Fruits", category: "Produce", aisle: "D1", section: "display1", position: { x: 150, y: 210 }, price: 6.99, keywords: ["fruit", "fresh", "seasonal"] },
-  { id: "ds2", name: "Fresh Flowers", category: "Floral", aisle: "D1", section: "display1", position: { x: 150, y: 240 }, price: 12.99, keywords: ["flowers", "fresh", "gift"] },
-  
   // Display 2 items (promotional/seasonal)
   { id: "ds3", name: "Holiday Specials", category: "Seasonal", aisle: "D2", section: "display2", position: { x: 770, y: 330 }, price: 8.99, keywords: ["seasonal", "special", "holiday"] },
   { id: "ds4", name: "Organic Snacks", category: "Snacks", aisle: "D2", section: "display2", position: { x: 770, y: 360 }, price: 5.49, keywords: ["organic", "healthy", "snack"] },
+  
+  // Display D1 - Promotion items
+  { id: "promo1", name: "Diet Coke", brand: "Coca-Cola", category: "Beverages", aisle: "D1", section: "display1", position: { x: 150, y: 270 }, price: 4.99, keywords: ["soda", "diet", "carbonated", "coke", "cola"] },
   
   // Aisle 1 - Cereal & Breakfast
   { id: "a1-1", name: "Cereal", category: "Breakfast", aisle: 1, section: "aisle1", position: { x: 252, y: 230 }, price: 4.99, keywords: ["cereal", "breakfast"] },
@@ -136,7 +137,8 @@ export const products: Product[] = [
   { id: "a8-4", name: "Trash Bags", category: "Household", aisle: 8, section: "aisle8", position: { x: 692, y: 350 }, price: 8.99, keywords: ["bags", "trash", "garbage"] },
   
   // Meat department (bottom left)
-  { id: "m1", name: "Chicken Breast", category: "Meat", aisle: "Meat", section: "meat", position: { x: 140, y: 495 }, price: 8.99, keywords: ["poultry", "protein", "fresh"] },
+  { id: "m1", name: "Crescent Chicken Breast", brand: "Crescent", category: "Meat", aisle: "Meat", section: "meat", position: { x: 140, y: 495 }, price: 8.99, keywords: ["poultry", "protein", "fresh", "chicken", "breast"], outOfStock: true },
+  { id: "m1-alt", name: "Perdue Chicken Breast", brand: "Perdue", category: "Meat", aisle: "Meat", section: "meat", position: { x: 140, y: 495 }, price: 9.49, keywords: ["poultry", "protein", "fresh", "chicken", "breast"] },
   { id: "m2", name: "Ground Beef", category: "Meat", aisle: "Meat", section: "meat", position: { x: 180, y: 495 }, price: 6.99, keywords: ["beef", "protein"] },
   { id: "m3", name: "Salmon Fillet", category: "Seafood", aisle: "Meat", section: "meat", position: { x: 140, y: 530 }, price: 12.99, keywords: ["fish", "seafood", "omega-3"] },
   { id: "m4", name: "Pork Chops", category: "Meat", aisle: "Meat", section: "meat", position: { x: 180, y: 530 }, price: 7.49, keywords: ["pork", "protein"] },

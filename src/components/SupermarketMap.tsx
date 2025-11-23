@@ -233,12 +233,18 @@ export function SupermarketMap({
                 fill="#10b981"
                 stroke="white"
                 strokeWidth="3"
+                style={{
+                  transition: 'cx 1.5s ease-in-out, cy 1.5s ease-in-out'
+                }}
               />
               <circle
                 cx={currentLocation.x}
                 cy={currentLocation.y}
                 r="5"
                 fill="white"
+                style={{
+                  transition: 'cx 1.5s ease-in-out, cy 1.5s ease-in-out'
+                }}
               />
             </g>
           )}

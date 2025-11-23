@@ -1,8 +1,8 @@
-import { ArrowRight, ChevronLeft, ShoppingCart, Navigation, CheckCircle2, X, MapPin, ArrowLeft, ArrowUp, ArrowDown, Volume2, VolumeX } from "lucide-react";
+import { ArrowRight, ChevronLeft, ShoppingCart, Navigation, CheckCircle2, X, MapPin, ArrowLeft, ArrowUp, ArrowDown, Volume2, VolumeX, Box, Plus, Sparkles, CreditCard } from "lucide-react";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { Progress } from "./ui/progress";
-import { Product } from "../lib/products";
+import { Product, getProductById } from "../lib/products";
 import { useState, useEffect } from "react";
 
 interface NavigationPanelProps {
@@ -19,7 +19,11 @@ interface NavigationPanelProps {
   onNext: () => void;
   onPrevious: () => void;
   onStop: () => void;
+  onSkip?: (product: Product) => void;
   routeInsights: string[];
+  onAddPromotion?: (product: Product) => void;
+  onOpenOnlineCheckout?: () => void;
+  shoppingList?: Product[];
 }
 
 // Calculate all turn directions from current location following the blue dots
@@ -153,7 +157,11 @@ export function NavigationPanel({
   onNext,
   onPrevious,
   onStop,
-  routeInsights
+  onSkip,
+  routeInsights,
+  onAddPromotion,
+  onOpenOnlineCheckout,
+  shoppingList
 }: NavigationPanelProps) {
   const progress = (currentStep / totalSteps) * 100;
   const isComplete = currentStep >= totalSteps;
@@ -165,6 +173,30 @@ export function NavigationPanel({
   
   // State to control audio
   const [isMuted, setIsMuted] = useState(true);
+  
+  // State to control 3D view
+  const [is3DView, setIs3DView] = useState(false);
+  
+  // Check if currently at Granola (AI suggestion)
+  const isAtGranola = currentProduct?.id === "a1-3";
+  const dietCokePromo = getProductById("promo1");
+  
+  // Handler for adding promotion to list
+  const handleAddPromotion = () => {
+    if (dietCokePromo && onAddPromotion) {
+      onAddPromotion(dietCokePromo);
+      // Store promotion interaction for brands
+      const stored = localStorage.getItem('promotionInteractions') || '[]';
+      const interactions = JSON.parse(stored);
+      interactions.push({
+        promotionProduct: dietCokePromo.name,
+        triggerProduct: currentProduct?.name,
+        acceptedAt: new Date().toISOString(),
+        brand: dietCokePromo.brand
+      });
+      localStorage.setItem('promotionInteractions', JSON.stringify(interactions));
+    }
+  };
   
   // Text-to-speech function
   const speakDirection = (text: string) => {
@@ -196,19 +228,59 @@ export function NavigationPanel({
           <Navigation className="h-4 w-4" />
           <span className="text-sm">Navigation Active</span>
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onStop}
-          className="text-white hover:bg-white/20 h-8 w-8 p-0"
-        >
-          <X className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-2">
+          {/* 3D View Toggle - Circular Button */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setIs3DView(!is3DView)}
+            className={`h-8 w-8 p-0 rounded-full ${
+              is3DView ? 'text-purple-400 bg-purple-500/20 hover:bg-purple-500/30' : 'text-white/70 hover:bg-white/20'
+            }`}
+            title={is3DView ? "3D View Enabled" : "Enable 3D View"}
+          >
+            <Box className="h-4 w-4" />
+          </Button>
+          
+          {/* Voice Navigation Toggle - Circular Button */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setIsMuted(!isMuted)}
+            className={`h-8 w-8 p-0 rounded-full ${
+              isMuted ? 'text-white/70 hover:bg-white/20' : 'text-green-400 bg-green-500/20 hover:bg-green-500/30'
+            }`}
+            title={isMuted ? "Enable Voice Navigation" : "Voice Navigation Enabled"}
+          >
+            {isMuted ? (
+              <VolumeX className="h-4 w-4" />
+            ) : (
+              <Volume2 className="h-4 w-4" />
+            )}
+          </Button>
+          
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onStop}
+            className="text-white hover:bg-white/20 h-8 w-8 p-0"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
       
       {/* Turn-by-Turn Direction */}
       {turnDirection && !isComplete && (
         <div className="mb-4 space-y-2">
+          {/* 3D View Indicator */}
+          {is3DView && (
+            <div className="bg-purple-500/30 border border-purple-400/50 rounded-lg p-2 flex items-center gap-2">
+              <Box className="h-4 w-4 text-purple-300" />
+              <span className="text-purple-100 text-xs">3D View Mode - Coming Soon</span>
+            </div>
+          )}
+          
           {/* Current Direction - Large and Prominent */}
           <div className="bg-yellow-500/30 border-2 border-yellow-400/60 rounded-lg p-3">
             <div className="flex items-center gap-3">
@@ -252,26 +324,6 @@ export function NavigationPanel({
               </div>
             </div>
           )}
-          
-          {/* Audio Control */}
-          <div className="flex items-center justify-between bg-white/10 rounded-lg p-2 px-3">
-            <div className="flex items-center gap-2">
-              {isMuted ? (
-                <VolumeX className="h-4 w-4 text-white/70" />
-              ) : (
-                <Volume2 className="h-4 w-4 text-green-400" />
-              )}
-              <span className="text-white/90 text-sm">Voice Navigation</span>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setIsMuted(!isMuted)}
-              className={`text-white ${isMuted ? 'hover:bg-white/20' : 'bg-green-500/30 hover:bg-green-500/40'} h-8 px-3`}
-            >
-              {isMuted ? "Enable" : "Enabled"}
-            </Button>
-          </div>
         </div>
       )}
       
@@ -285,6 +337,32 @@ export function NavigationPanel({
         </div>
         <Progress value={progress} className="h-2 bg-white/20" />
       </div>
+      
+      {/* Promotion Banner - Show when at Granola */}
+      {isAtGranola && dietCokePromo && (
+        <div className="mb-4 animate-pulse">
+          <div className="bg-gradient-to-r from-orange-500/30 via-orange-400/30 to-orange-500/30 border-2 border-orange-400/60 rounded-lg p-3 shadow-lg shadow-orange-500/30">
+            <div className="flex items-center gap-2 mb-2">
+              <Sparkles className="h-4 w-4 text-orange-300" />
+              <p className="text-orange-100 text-xs">Special Offer</p>
+            </div>
+            <div className="flex items-center justify-between">
+              <div className="flex-1">
+                <p className="text-white font-medium text-sm">{dietCokePromo.name} Promotion at {dietCokePromo.aisle}</p>
+                <p className="text-orange-200 text-xs mt-0.5">${dietCokePromo.price.toFixed(2)} - Limited time offer!</p>
+              </div>
+              <Button
+                onClick={handleAddPromotion}
+                size="sm"
+                className="bg-orange-500 hover:bg-orange-400 text-white border-none shadow-md"
+              >
+                <Plus className="h-4 w-4 mr-1" />
+                Add to List
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
       
       {/* Current Status */}
       <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4 mb-4">
@@ -345,8 +423,8 @@ export function NavigationPanel({
               </div>
             </div>
             <div className="pt-3 border-t border-white/20">
-              <p className="text-white/80 text-xs mb-1">Next Stop</p>
-              <p className="text-white">Exit - Complete your purchase</p>
+              <p className="text-white/80 text-xs mb-1">💳 Online checkout available at the store</p>
+              <p className="text-white/70 text-sm mt-1">Use the button below to checkout online, or proceed to exit</p>
             </div>
           </div>
         ) : isAtExit ? (
@@ -400,49 +478,90 @@ export function NavigationPanel({
       </div>
       
       {/* Action Buttons */}
-      <div className="flex gap-2 mb-4">
-        <Button
-          onClick={onPrevious}
-          disabled={currentStep === 0}
-          variant="ghost"
-          className="text-white hover:bg-white/20 disabled:opacity-30"
-          size="sm"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </Button>
+      <div className="space-y-2 mb-4">
+        <div className="flex gap-2">
+          <Button
+            onClick={onPrevious}
+            disabled={currentStep === 0}
+            variant="ghost"
+            className="text-white hover:bg-white/20 disabled:opacity-30"
+            size="sm"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          
+          <Button
+            onClick={onNext}
+            className="flex-1 bg-white text-blue-600 hover:bg-white/90"
+            size="lg"
+          >
+            {isComplete ? (
+              <>
+                <CheckCircle2 className="h-5 w-5 mr-2" />
+                Complete
+              </>
+            ) : currentStep === 0 ? (
+              <>
+                Get Cart
+                <ArrowRight className="h-5 w-5 ml-2" />
+              </>
+            ) : isAtExit ? (
+              <>
+                <CheckCircle2 className="h-5 w-5 mr-2" />
+                Finish Shopping
+              </>
+            ) : isAtCheckout ? (
+              <>
+                Proceed to Exit
+                <ArrowRight className="h-5 w-5 ml-2" />
+              </>
+            ) : (
+              <>
+                Found It! Next
+                <ArrowRight className="h-5 w-5 ml-2" />
+              </>
+            )}
+          </Button>
+        </div>
         
-        <Button
-          onClick={onNext}
-          className="flex-1 bg-white text-blue-600 hover:bg-white/90"
-          size="lg"
-        >
-          {isComplete ? (
-            <>
-              <CheckCircle2 className="h-5 w-5 mr-2" />
-              Complete
-            </>
-          ) : currentStep === 0 ? (
-            <>
-              Get Cart
-              <ArrowRight className="h-5 w-5 ml-2" />
-            </>
-          ) : isAtExit ? (
-            <>
-              <CheckCircle2 className="h-5 w-5 mr-2" />
-              Finish Shopping
-            </>
-          ) : isAtCheckout ? (
-            <>
-              Proceed to Exit
-              <ArrowRight className="h-5 w-5 ml-2" />
-            </>
-          ) : (
-            <>
-              Found It! Next
-              <ArrowRight className="h-5 w-5 ml-2" />
-            </>
-          )}
-        </Button>
+        {/* Skip Button - Show only when at a product */}
+        {currentProduct && onSkip && !isAtCart && !isAtCheckout && !isAtExit && (
+          <Button
+            onClick={() => onSkip(currentProduct)}
+            variant="outline"
+            className="w-full bg-transparent border-white/30 text-white hover:bg-white/10 hover:border-white/50"
+            size="sm"
+          >
+            <X className="h-4 w-4 mr-2" />
+            Skip This Item
+          </Button>
+        )}
+        
+        {/* Add Promotion Button - Show only when at a product */}
+        {isAtGranola && onAddPromotion && !isAtCart && !isAtCheckout && !isAtExit && (
+          <Button
+            onClick={handleAddPromotion}
+            variant="outline"
+            className="w-full bg-transparent border-white/30 text-white hover:bg-white/10 hover:border-white/50"
+            size="sm"
+          >
+            <Sparkles className="h-4 w-4 mr-2" />
+            Add Promotion
+          </Button>
+        )}
+        
+        {/* Open Online Checkout Button - Show only when at checkout */}
+        {isAtCheckout && onOpenOnlineCheckout && (
+          <Button
+            onClick={onOpenOnlineCheckout}
+            variant="outline"
+            className="w-full bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 border-green-500/50 text-white hover:text-white shadow-lg shadow-green-500/30"
+            size="sm"
+          >
+            <CreditCard className="h-4 w-4 mr-2" />
+            Checkout Online
+          </Button>
+        )}
       </div>
       
       {/* Route Insights */}

@@ -23,6 +23,20 @@ function generateSuggestions(shoppingList: Product[]): Suggestion[] {
   const productNames = shoppingList.map(p => p.name.toLowerCase());
   const categories = shoppingList.map(p => p.category.toLowerCase());
   
+  // Check for out of stock Crescent Chicken Breast and suggest alternative
+  const hasCrescentChicken = shoppingList.some(p => p.id === "m1" && p.outOfStock);
+  if (hasCrescentChicken) {
+    const perdueChicken = products.find(p => p.id === "m1-alt");
+    if (perdueChicken && !shoppingList.find(p => p.id === perdueChicken.id)) {
+      suggestions.push({
+        type: "paired",
+        title: "⚠️ Out of Stock Alternative",
+        products: [perdueChicken],
+        reason: "Crescent Chicken Breast is out of stock. Try Perdue Chicken Breast instead - same quality!"
+      });
+    }
+  }
+  
   // Recipe-based suggestions
   
   // Baking detection
@@ -224,27 +238,27 @@ export function AISuggestions({ shoppingList, onAddProduct }: AISuggestionsProps
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
-        <Sparkles className="h-4 w-4 text-purple-600" />
-        <span className="text-slate-900 text-sm">AI Suggestions</span>
+        <Sparkles className="h-4 w-4 text-purple-400" />
+        <span className="text-white text-sm">AI Suggestions</span>
       </div>
       
       {suggestions.map((suggestion, index) => (
         <div
           key={index}
-          className="bg-gradient-to-br from-purple-50 to-pink-50 border border-purple-200 rounded-lg p-3"
+          className="bg-gradient-to-br from-purple-900/50 to-pink-900/50 border border-purple-500/30 rounded-lg p-3"
         >
           <div className="flex items-start justify-between mb-2">
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-1">
                 <Badge 
                   variant="secondary" 
-                  className="bg-purple-100 text-purple-700 text-xs"
+                  className="bg-purple-500/20 text-purple-300 border-purple-500/50 text-xs"
                 >
                   {suggestion.type === "recipe" ? "Recipe Suggestion" : "Pairs Well"}
                 </Badge>
               </div>
-              <p className="text-slate-900 text-sm">{suggestion.title}</p>
-              <p className="text-slate-600 text-xs mt-1">{suggestion.reason}</p>
+              <p className="text-white text-sm">{suggestion.title}</p>
+              <p className="text-purple-300/70 text-xs mt-1">{suggestion.reason}</p>
             </div>
           </div>
           
@@ -252,14 +266,14 @@ export function AISuggestions({ shoppingList, onAddProduct }: AISuggestionsProps
             {suggestion.products.map((product) => (
               <div
                 key={product.id}
-                className="flex items-center justify-between bg-white rounded-lg p-2 border border-purple-100"
+                className="flex items-center justify-between bg-zinc-900 rounded-lg p-2 border border-purple-500/30"
               >
                 <div className="flex-1 min-w-0">
-                  <p className="text-slate-900 text-sm">{product.name}</p>
+                  <p className="text-white text-sm">{product.name}</p>
                   <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-slate-500 text-xs">{product.category}</span>
-                    <span className="text-slate-400 text-xs">•</span>
-                    <span className="text-green-600 text-xs">${product.price.toFixed(2)}</span>
+                    <span className="text-cyan-400/70 text-xs">{product.category}</span>
+                    <span className="text-cyan-400/50 text-xs">•</span>
+                    <span className="text-green-400 text-xs">${product.price.toFixed(2)}</span>
                   </div>
                 </div>
                 <Button

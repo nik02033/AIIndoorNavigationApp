@@ -1,21 +1,25 @@
 import { useState, useEffect } from "react";
-import { Search, Plus, Sparkles, Check, Package } from "lucide-react";
+import { Search, Plus, Check, PackagePlus, Sparkles } from "lucide-react";
 import { Input } from "./ui/input";
-import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
-import { searchProducts, categories, Product } from "../lib/products";
+import { Button } from "./ui/button";
 import { ScrollArea } from "./ui/scroll-area";
+import { products, Product } from "../lib/products";
+import { AISuggestions } from "./AISuggestions";
 
 interface ProductSearchProps {
   onAddProduct: (product: Product) => void;
+  onRequestOutOfStock?: (product: Product) => void;
   selectedProducts: Product[];
 }
 
-export function ProductSearch({ onAddProduct, selectedProducts }: ProductSearchProps) {
+export function ProductSearch({ onAddProduct, onRequestOutOfStock, selectedProducts }: ProductSearchProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [searchResults, setSearchResults] = useState<Product[]>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  
+  const categories = ["All", "Produce", "Dairy", "Bakery", "Meat", "Seafood", "Frozen", "Beverages", "Snacks", "Breakfast"];
   
   // Generate search suggestions based on shopping list
   useEffect(() => {
@@ -30,7 +34,7 @@ export function ProductSearch({ onAddProduct, selectedProducts }: ProductSearchP
   // Search products
   useEffect(() => {
     if (searchQuery.trim()) {
-      let results = searchProducts(searchQuery);
+      let results = products.filter(p => p.name.toLowerCase().includes(searchQuery.toLowerCase()));
       
       if (selectedCategory !== "All") {
         results = results.filter(p => p.category === selectedCategory);
@@ -74,7 +78,7 @@ export function ProductSearch({ onAddProduct, selectedProducts }: ProductSearchP
                 variant="secondary"
                 className="cursor-pointer bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border-purple-500/50 text-xs"
                 onClick={() => {
-                  const product = searchProducts(suggestion).find(p => !selectedProducts.some(cp => cp.id === p.id));
+                  const product = products.find(p => p.name.toLowerCase().includes(suggestion.toLowerCase()) && !selectedProducts.some(cp => cp.id === p.id));
                   if (product) onAddProduct(product);
                 }}
               >
@@ -118,11 +122,18 @@ export function ProductSearch({ onAddProduct, selectedProducts }: ProductSearchP
                   isSelected
                     ? "border-cyan-400 bg-cyan-500/10"
                     : "border-cyan-500/30 hover:border-cyan-400/50"
-                }`}
+                } ${product.outOfStock ? "opacity-60" : ""}`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
-                    <h3 className="text-white text-sm">{product.name}</h3>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-white text-sm">{product.name}</h3>
+                      {product.outOfStock && (
+                        <Badge variant="destructive" className="text-[10px] bg-red-500/20 text-red-400 border-red-500/50">
+                          Out of Stock
+                        </Badge>
+                      )}
+                    </div>
                     <div className="flex items-center gap-2 mt-1 text-xs">
                       <span className="text-cyan-400/70">{product.category}</span>
                       <span className="text-cyan-400/50">•</span>
@@ -136,11 +147,13 @@ export function ProductSearch({ onAddProduct, selectedProducts }: ProductSearchP
                   </div>
 
                   <Button
-                    onClick={() => onAddProduct(product)}
+                    onClick={() => product.outOfStock && onRequestOutOfStock ? onRequestOutOfStock(product) : onAddProduct(product)}
                     disabled={isSelected}
                     size="sm"
                     className={`shrink-0 h-8 ${
-                      isSelected
+                      product.outOfStock
+                        ? "bg-orange-500 hover:bg-orange-600 text-white"
+                        : isSelected
                         ? "bg-cyan-500 text-black"
                         : "bg-cyan-500 hover:bg-cyan-400 text-black"
                     }`}
@@ -149,6 +162,11 @@ export function ProductSearch({ onAddProduct, selectedProducts }: ProductSearchP
                       <>
                         <Check className="h-3.5 w-3.5 mr-1" />
                         Added
+                      </>
+                    ) : product.outOfStock ? (
+                      <>
+                        <PackagePlus className="h-3.5 w-3.5 mr-1" />
+                        Request
                       </>
                     ) : (
                       <>
@@ -166,7 +184,7 @@ export function ProductSearch({ onAddProduct, selectedProducts }: ProductSearchP
 
       {searchResults.length === 0 && (
         <div className="text-center py-8 text-cyan-400/50">
-          <Package className="h-12 w-12 mx-auto mb-3 opacity-30" />
+          <PackagePlus className="h-12 w-12 mx-auto mb-3 opacity-30" />
           <p>No products found</p>
           <p className="text-cyan-400/30 mt-1 text-sm">Try a different search term</p>
         </div>

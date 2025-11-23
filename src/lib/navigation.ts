@@ -65,7 +65,15 @@ const corridors = {
     { x: 342, yStart: 150, yEnd: 410 },  // Between A2-A3
     { x: 472, yStart: 150, yEnd: 410 },  // Between A4-A5
     { x: 602, yStart: 150, yEnd: 410 },  // Between A6-A7
-    { x: 735, yStart: 150, yEnd: 410 },  // Right of A8
+    { x: 735, yStart: 150, yEnd: 270 },  // Right of A8 - TOP section (stops before D2)
+    { x: 735, yStart: 410, yEnd: 450 },  // Right of A8 - BOTTOM section (resumes after D2)
+    { x: 890, yStart: 150, yEnd: 450 },  // Right side - Produce to Bakery direct path
+  ],
+  
+  // Horizontal bypass corridors around D2
+  horizontalBypass: [
+    { y: 270, xStart: 735, xEnd: 890 },  // Path to go around D2 top
+    { y: 410, xStart: 735, xEnd: 890 },  // Path to go around D2 bottom (already exists as main walkway)
   ]
 };
 
@@ -77,6 +85,16 @@ function getCorridorWaypoints(): RoutePoint[] {
   for (const hCorridor of corridors.horizontal) {
     for (const vCorridor of corridors.vertical) {
       waypoints.push({ x: vCorridor.x, y: hCorridor.y });
+    }
+  }
+  
+  // Add intersections of horizontal bypass corridors with vertical corridors
+  for (const hBypass of corridors.horizontalBypass) {
+    for (const vCorridor of corridors.vertical) {
+      // Only add waypoints if the vertical corridor can reach this bypass level
+      if (vCorridor.yStart <= hBypass.y && vCorridor.yEnd >= hBypass.y) {
+        waypoints.push({ x: vCorridor.x, y: hBypass.y });
+      }
     }
   }
   
@@ -108,6 +126,17 @@ function areWaypointsConnected(wp1: RoutePoint, wp2: RoutePoint): boolean {
         const minX = Math.min(wp1.x, wp2.x);
         const maxX = Math.max(wp1.x, wp2.x);
         if (minX >= hCorridor.xStart - 10 && maxX <= hCorridor.xEnd + 10) {
+          return true;
+        }
+      }
+    }
+    
+    // Check horizontal bypass corridors (around D2)
+    for (const hBypass of corridors.horizontalBypass) {
+      if (Math.abs(wp1.y - hBypass.y) < 5) {
+        const minX = Math.min(wp1.x, wp2.x);
+        const maxX = Math.max(wp1.x, wp2.x);
+        if (minX >= hBypass.xStart - 10 && maxX <= hBypass.xEnd + 10) {
           return true;
         }
       }

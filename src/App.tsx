@@ -1,21 +1,20 @@
-import { useState } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs";
+import { useState, useEffect } from "react";
+import { LandingPage } from "./components/LandingPage";
+import { StoreMap } from "./components/StoreMap";
 import { ProductSearch } from "./components/ProductSearch";
 import { ShoppingList } from "./components/ShoppingList";
 import { SupermarketMap } from "./components/SupermarketMap";
 import { NavigationPanel } from "./components/NavigationPanel";
-import { LandingPage } from "./components/LandingPage";
-import { Login } from "./components/Login";
-import { StoreMap } from "./components/StoreMap";
-import { Product } from "./lib/products";
-import { optimizeRoute, generateRoutePath, generateRouteInsights } from "./lib/navigation";
-import { Store, Navigation, List } from "lucide-react";
+import { ReportIssueDialog } from "./components/ReportIssueDialog";
+import { OnlineCheckout } from "./components/OnlineCheckout";
+import { RetailerDashboard } from "./components/RetailerDashboard";
+import { Product, getProductById } from "./lib/products";
+import { optimizeRoute, PathNode, generateRouteInsights, generateRoutePath } from "./lib/navigation";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs";
 import { Button } from "./components/ui/button";
-import { ArrowLeft } from "lucide-react";
-import { Camera } from "lucide-react";
-import { AlertCircle } from "lucide-react";
+import { Store, List, Navigation, ArrowLeft, Camera, AlertCircle } from "lucide-react";
 
-type AppScreen = "landing" | "login" | "shopping" | "storeSelection";
+type AppScreen = "landing" | "storeSelection" | "shopping" | "retailerDashboard";
 type UserType = "shopper" | "retailer" | "brand" | null;
 
 function App() {
@@ -25,9 +24,16 @@ function App() {
   const [checkedProducts, setCheckedProducts] = useState<Set<string>>(new Set());
   const [isNavigating, setIsNavigating] = useState(false);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
-  const [optimizedRoute, setOptimizedRoute] = useState<Product[]>([]);
+  const [optimizedRoute, setOptimizedRoute] = useState<PathNode[]>([]);
   const [routeInsights, setRouteInsights] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState("search");
+  const [reportDialogOpen, setReportDialogOpen] = useState(false);
+  const [showOnlineCheckout, setShowOnlineCheckout] = useState(false);
+  const [selectedStoreName, setSelectedStoreName] = useState("MU P.O.D Market");
+  
+  // Retailer insights data
+  const [requestedItems, setRequestedItems] = useState<Product[]>([]);
+  const [skippedItems, setSkippedItems] = useState<Product[]>([]);
 
   // User's current location (starts at entrance - top right)
   const [currentLocation, setCurrentLocation] = useState({ x: 890, y: 50 });
@@ -41,14 +47,37 @@ function App() {
   // Exit location (top left)
   const exitLocation = { x: 105, y: 50 };
 
+  // Initialize hardcoded shopping list on component mount
+  useEffect(() => {
+    // Only set the hardcoded list if the shopping list is empty
+    if (shoppingList.length === 0 && currentScreen === "shopping") {
+      const apple = getProductById("p1"); // Apples
+      const bread = getProductById("b1"); // Whole Wheat Bread
+      const milk = getProductById("d1"); // Milk
+      const granola = getProductById("a1-3"); // Granola (AI suggestion)
+      
+      const hardcodedList: Product[] = [];
+      if (apple) hardcodedList.push(apple);
+      if (bread) hardcodedList.push(bread);
+      if (milk) hardcodedList.push(milk);
+      if (granola) hardcodedList.push(granola); // AI suggestion
+      
+      setShoppingList(hardcodedList);
+    }
+  }, [currentScreen]);
+
   const handleSelectPath = (path: "shopper" | "retailer" | "brand") => {
     setUserType(path);
     if (path === "shopper") {
       // Shoppers don't need to login
       setCurrentScreen("shopping");
+    } else if (path === "retailer") {
+      // Retailers go directly to their dashboard (they have a unique login per store)
+      setSelectedStoreName("MU P.O.D Market"); // Default store for this retailer login
+      setCurrentScreen("retailerDashboard");
     } else {
-      // Retailer and Brand need to login
-      setCurrentScreen("login");
+      // Brand needs to login and select store
+      setCurrentScreen("storeSelection");
     }
   };
 
@@ -62,21 +91,88 @@ function App() {
   };
 
   const handleChangeStore = () => {
-    setCurrentScreen("storeSelection");
+    // For retailers, back means logout to landing
+    // For others, go to store selection
+    if (userType === "retailer") {
+      setCurrentScreen("landing");
+      setUserType(null);
+    } else {
+      setCurrentScreen("storeSelection");
+    }
   };
 
   const handleSelectStore = (store: any) => {
-    // For now, just go back to shopping - in future this would load the selected store's data
-    setCurrentScreen("shopping");
+    setSelectedStoreName(store.name);
+    
+    // If retailer, show dashboard instead of shopping app
+    if (userType === "retailer") {
+      setCurrentScreen("retailerDashboard");
+    } else {
+      setCurrentScreen("shopping");
+    }
   };
 
   const handleBackToShopping = () => {
-    setCurrentScreen("shopping");
+    if (userType === "retailer") {
+      setCurrentScreen("storeSelection");
+    } else {
+      setCurrentScreen("shopping");
+    }
   };
 
   const addToShoppingList = (product: Product) => {
     if (!shoppingList.find((p) => p.id === product.id)) {
-      setShoppingList([...shoppingList, product]);
+      const updatedList = [...shoppingList, product];
+      setShoppingList(updatedList);
+      
+      // If navigation is active, add product to the route dynamically
+      if (isNavigating) {
+        // Get remaining products (unchecked + new product)
+        const remainingProducts = updatedList.filter(
+          p => !checkedProducts.has(p.id)
+        );
+        
+        // Re-optimize the route starting from current location
+        const optimized = optimizeRoute(remainingProducts, currentLocation);
+        setOptimizedRoute(optimized);
+        
+        // Regenerate insights
+        const insights = generateRouteInsights(optimized, cartLocation);
+        setRouteInsights(insights);
+        
+        // Update current step to reflect the new route
+        // We need to recalculate which step we're on in the new route
+        if (currentStepIndex > 1) {
+          // We're at a product location, find it in the new route
+          const currentProductInRoute = optimized.findIndex(
+            node => Math.abs(node.position.x - currentLocation.x) < 10 && 
+                    Math.abs(node.position.y - currentLocation.y) < 10
+          );
+          if (currentProductInRoute >= 0) {
+            // Set step to this product (+2 for entrance and cart steps)
+            setCurrentStepIndex(currentProductInRoute + 2);
+          }
+        }
+      }
+    }
+  };
+  
+  const requestOutOfStockItem = (product: Product) => {
+    // Add to requested items for retailer insights
+    if (!requestedItems.find((p) => p.id === product.id)) {
+      setRequestedItems([...requestedItems, product]);
+      // Store in localStorage for retailer view
+      const stored = localStorage.getItem('requestedItems') || '[]';
+      const items = JSON.parse(stored);
+      items.push({
+        ...product,
+        requestedAt: new Date().toISOString(),
+        shopperCount: 1
+      });
+      localStorage.setItem('requestedItems', JSON.stringify(items));
+      alert(`Request submitted! We'll notify the store about ${product.name}.`);
+    } else {
+      alert(`You've already requested ${product.name}.`);
     }
   };
 
@@ -159,6 +255,34 @@ function App() {
       setActiveTab("list");
     }
   };
+  
+  const handleSkipItem = (product: Product) => {
+    // Add to skipped items for retailer insights
+    const newSkippedItems = [...skippedItems];
+    if (!skippedItems.find((p) => p.id === product.id)) {
+      newSkippedItems.push(product);
+      setSkippedItems(newSkippedItems);
+      
+      // Store in localStorage for retailer/brand view
+      const stored = localStorage.getItem('skippedItems') || '[]';
+      const items = JSON.parse(stored);
+      items.push({
+        ...product,
+        skippedAt: new Date().toISOString(),
+        shopperCount: 1,
+        reason: product.id === 'd1' ? 'Out of stock' : 'Item not found' // Hardcoded for milk
+      });
+      localStorage.setItem('skippedItems', JSON.stringify(items));
+    }
+    
+    // Mark as skipped (not found) - add to checked so it doesn't show in route
+    const newChecked = new Set(checkedProducts);
+    newChecked.add(product.id);
+    setCheckedProducts(newChecked);
+    
+    // Continue to next item
+    handleNextStep();
+  };
 
   const handlePreviousStep = () => {
     if (currentStepIndex > 0) {
@@ -192,11 +316,6 @@ function App() {
     return <LandingPage onSelectPath={handleSelectPath} />;
   }
 
-  // Show login page
-  if (currentScreen === "login" && (userType === "retailer" || userType === "brand")) {
-    return <Login userType={userType} onLogin={handleLogin} onBack={handleBackToLanding} />;
-  }
-
   // Show store selection
   if (currentScreen === "storeSelection") {
     return (
@@ -210,17 +329,33 @@ function App() {
     );
   }
 
+  // Show retailer dashboard
+  if (currentScreen === "retailerDashboard") {
+    return (
+      <div className="min-h-screen bg-black flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-black rounded-3xl shadow-2xl shadow-cyan-500/20 border border-cyan-500/30 overflow-hidden" style={{ height: '812px' }}>
+          <div className="h-full overflow-y-auto">
+            <RetailerDashboard 
+              onBack={handleChangeStore}
+              storeName={selectedStoreName}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Show shopping app
   return (
     <div className="min-h-screen bg-black flex items-center justify-center p-0 sm:p-4">
-      <div className="w-full h-screen sm:h-auto sm:max-w-md bg-black sm:rounded-3xl shadow-2xl shadow-cyan-500/20 border border-cyan-500/30 overflow-hidden">
+      <div className="w-full h-screen sm:h-auto sm:max-w-md bg-black sm:rounded-3xl shadow-2xl shadow-cyan-500/20 border border-cyan-500/30 overflow-hidden relative">
         {/* Header */}
         <div className="bg-gradient-to-r from-black via-cyan-950 to-black border-b-2 border-cyan-500 text-white p-6 pb-8">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-3 flex-1">
               <Store className="h-8 w-8 text-cyan-400" />
               <div className="flex-1">
-                <h1 className="text-white">MU P.O.D Market</h1>
+                <h1 className="text-white">{selectedStoreName}</h1>
                 <p className="text-cyan-300 text-sm">1290 S Normal Ave</p>
               </div>
             </div>
@@ -275,6 +410,7 @@ function App() {
             <TabsContent value="search" className="mt-0">
               <ProductSearch
                 onAddProduct={addToShoppingList}
+                onRequestOutOfStock={requestOutOfStockItem}
                 selectedProducts={shoppingList}
               />
             </TabsContent>
@@ -287,6 +423,7 @@ function App() {
                 onToggleChecked={toggleProductChecked}
                 onStartNavigation={startNavigation}
                 onAddProduct={addToShoppingList}
+                onRequestOutOfStock={requestOutOfStockItem}
               />
             </TabsContent>
 
@@ -307,10 +444,7 @@ function App() {
                   </Button>
                   
                   <Button
-                    onClick={() => {
-                      // Placeholder for report issues functionality
-                      alert("Report an issue: This feature will let you report store problems, incorrect product locations, or navigation issues.");
-                    }}
+                    onClick={() => setReportDialogOpen(true)}
                     className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white shadow-lg shadow-orange-500/50"
                     size="lg"
                   >
@@ -368,7 +502,11 @@ function App() {
                     onNext={handleNextStep}
                     onPrevious={handlePreviousStep}
                     onStop={stopNavigation}
+                    onSkip={handleSkipItem}
+                    onAddPromotion={addToShoppingList}
                     routeInsights={routeInsights}
+                    onOpenOnlineCheckout={() => setShowOnlineCheckout(true)}
+                    shoppingList={shoppingList}
                   />
                 ) : (
                   <div className="text-center py-8 text-cyan-400/50">
@@ -380,7 +518,21 @@ function App() {
             </TabsContent>
           </Tabs>
         </div>
+        
+        {/* Online Checkout Dialog - Inside mobile frame */}
+        <OnlineCheckout
+          open={showOnlineCheckout}
+          onClose={() => setShowOnlineCheckout(false)}
+          products={shoppingList}
+          skippedItems={skippedItems}
+        />
       </div>
+      
+      {/* Report Issue Dialog */}
+      <ReportIssueDialog 
+        open={reportDialogOpen}
+        onOpenChange={setReportDialogOpen}
+      />
     </div>
   );
 }
